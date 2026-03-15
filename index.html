@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Buddy"/>
+  <meta name="theme-color" content="#0a0a0a"/>
+  <title>Buddy — Find Your People</title>
+  <link rel="manifest" href="/manifest.json"/>
+  <link rel="apple-touch-icon" href="/icon-192.png"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    :root{
+      --accent:#c8f135;--bg:#0a0a0a;--bg2:#141414;--bg3:#1e1e1e;
+      --border:rgba(255,255,255,0.08);--text:#f5f5f0;--text2:#888;--text3:#555;
+      --radius:20px;--gold:#f59e0b;--green:#22c55e;--blue:#3b82f6;--purple:#a855f7;
+      --safe-top:env(safe-area-inset-top,44px);--safe-bottom:env(safe-area-inset-bottom,20px);
+    }
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+    html,body{height:100%;width:100%;background:var(--bg);font-family:'DM Sans',sans-serif;color:var(--text);overflow:hidden}
+    #app{width:100%;height:100dvh;position:relative;overflow:hidden}
+
+    .screen{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(30px);transition:opacity .25s ease,transform .25s ease}
+    .screen.active{opacity:1;pointer-events:all;transform:translateX(0)}
+    .screen.exit{opacity:0;transform:translateX(-30px)}
+    .scroll{flex:1;overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+    .scroll::-webkit-scrollbar{display:none}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes popIn{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+    @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+    @keyframes glow{0%,100%{box-shadow:0 0 20px rgba(200,241,53,.2)}50%{box-shadow:0 0 40px rgba(200,241,53,.5)}}
+    @keyframes countup{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+    /* STATUS */
+    .status{padding:calc(var(--safe-top)+6px) 20px 10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;flex-shrink:0}
+
+    /* TOP NAV */
+    .top-nav{padding:0 20px 14px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+    .nav-logo{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--accent);letter-spacing:-1px}
+    .nav-icon-btn{width:40px;height:40px;border-radius:50%;background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;position:relative}
+    .notif-dot{position:absolute;top:8px;right:8px;width:7px;height:7px;background:#ef4444;border-radius:50%;border:1.5px solid var(--bg)}
+
+    /* FILTERS */
+    .filters{display:flex;gap:8px;padding:0 16px 16px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+    .filters::-webkit-scrollbar{display:none}
+    .filter{white-space:nowrap;padding:8px 16px;border-radius:30px;font-size:13px;font-weight:500;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s}
+    .filter.on{background:var(--accent);color:#0a0a0a;font-weight:600}
+    .filter.off{background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
+
+    /* FEED */
+    .feed{padding:0 16px 100px;display:flex;flex-direction:column;gap:10px}
+    .acard{background:var(--bg2);border-radius:var(--radius);border:1px solid var(--border);padding:16px;cursor:pointer;transition:transform .12s,border-color .12s;animation:fadeUp .4s ease both}
+    .acard:active{transform:scale(.98)}.acard:hover{border-color:rgba(200,241,53,.2)}
+    .acard:nth-child(1){animation-delay:.05s}.acard:nth-child(2){animation-delay:.1s}.acard:nth-child(3){animation-delay:.15s}.acard:nth-child(4){animation-delay:.2s}
+    .acard-top{display:flex;gap:12px;margin-bottom:14px}
+    .acard-emoji{width:46px;height:46px;border-radius:14px;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+    .acard-title{font-size:15px;font-weight:600;color:var(--text);line-height:1.35;margin-bottom:7px}
+    .acard-meta span{font-size:12px;color:var(--text2);display:block;margin-bottom:2px}
+    .acard-footer{border-top:1px solid var(--border);padding-top:12px;display:flex;align-items:center;justify-content:space-between}
+    .avatar-xs{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+    .poster-row{display:flex;align-items:center;gap:7px}
+    .poster-name{font-size:13px;font-weight:500;color:var(--text)}
+    .spots{padding:4px 10px;background:rgba(200,241,53,.1);color:var(--accent);border-radius:20px;font-size:11px;font-weight:600;border:1px solid rgba(200,241,53,.2)}
+
+    /* PREMIUM BANNER */
+    .premium-banner{margin:0 16px 16px;background:linear-gradient(135deg,#1a1a0a,#1e2010);border:1px solid rgba(200,241,53,.3);border-radius:var(--radius);padding:16px;cursor:pointer;position:relative;overflow:hidden}
+    .premium-banner::before{content:'';position:absolute;top:-40px;right:-40px;width:120px;height:120px;background:radial-gradient(circle,rgba(200,241,53,.15) 0%,transparent 70%);pointer-events:none}
+    .premium-label{font-size:10px;font-weight:700;color:var(--accent);letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px}
+    .premium-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700;color:var(--text);margin-bottom:4px}
+    .premium-sub{font-size:12px;color:var(--text2)}
+    .premium-price{position:absolute;right:16px;top:50%;transform:translateY(-50%);text-align:right}
+    .premium-amount{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--accent)}
+    .premium-period{font-size:10px;color:var(--text3);display:block}
+
+    /* TAB BAR */
+    .tab-bar{position:absolute;bottom:0;left:0;right:0;height:calc(64px + var(--safe-bottom));background:var(--bg2);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-around;padding:0 2px calc(var(--safe-bottom));z-index:100}
+    .tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px;font-weight:500;color:var(--text3);cursor:pointer;padding:8px 8px;border:none;background:none;font-family:'DM Sans',sans-serif;transition:color .15s;min-width:40px;position:relative}
+    .tab.on{color:var(--accent)}
+    .tab-icon{font-size:18px;line-height:1}
+    .tab-plus{width:42px;height:42px;border-radius:50%;background:var(--accent);border:none;cursor:pointer;font-size:22px;color:#0a0a0a;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:-12px;transition:transform .12s;box-shadow:0 4px 20px rgba(200,241,53,.4);flex-shrink:0}
+    .tab-plus:active{transform:scale(.94)}
+    .tab-coin-dot{position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--gold);animation:pulse 2s infinite}
+    .tab-wallet-dot{position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+
+    /* SHARED FORM/POST */
+    .back-nav{padding:calc(var(--safe-top)+6px) 20px 14px;display:flex;align-items:center;gap:12px;flex-shrink:0}
+    .back-btn{width:36px;height:36px;border-radius:50%;background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer}
+    .back-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:var(--text)}
+    .form-wrap{padding:0 16px 100px;display:flex;flex-direction:column;gap:20px}
+    .form-label{font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;display:block}
+    .cat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+    .cat-btn{border-radius:14px;border:1px solid var(--border);background:var(--bg3);padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;transition:all .15s}
+    .cat-btn.on{border-color:var(--accent);background:rgba(200,241,53,.08)}
+    .cat-btn span:first-child{font-size:22px}
+    .cat-lbl{font-size:11px;font-weight:500;color:var(--text2)}
+    .cat-btn.on .cat-lbl{color:var(--accent)}
+    .finput{width:100%;padding:13px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:14px;font-size:14px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none;transition:border-color .15s}
+    .finput:focus{border-color:rgba(200,241,53,.4)}
+    .finput::placeholder{color:var(--text3)}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .seg{display:flex;background:var(--bg3);border-radius:12px;padding:3px;border:1px solid var(--border)}
+    .seg-btn{flex:1;padding:9px;font-size:13px;font-weight:500;border:none;background:none;cursor:pointer;border-radius:10px;color:var(--text2);font-family:'DM Sans',sans-serif;transition:all .15s}
+    .seg-btn.on{background:var(--bg2);color:var(--text)}
+    .boost-card{background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:border-color .15s}
+    .boost-card:hover{border-color:rgba(200,241,53,.3)}
+    .boost-left{display:flex;align-items:center;gap:10px}
+    .boost-title{font-size:14px;font-weight:600;color:var(--text)}
+    .boost-sub{font-size:11px;color:var(--text2)}
+    .boost-price{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--accent)}
+    .post-footer{padding:12px 16px calc(12px + var(--safe-bottom));background:var(--bg);border-top:1px solid var(--border);flex-shrink:0}
+    .post-btn{width:100%;padding:16px;background:var(--accent);color:#0a0a0a;border:none;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;transition:transform .12s}
+    .post-btn:active{transform:scale(.98)}
+
+    /* MATCH */
+    .match-bg{flex:1;display:flex;flex-direction:column;align-items:center;overflow-y:auto;scrollbar-width:none;padding:calc(var(--safe-top)+20px) 20px 100px;position:relative}
+    .match-bg::-webkit-scrollbar{display:none}
+    .confetti-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+    .cdot{position:absolute;border-radius:50%;animation:cfloat 3s ease-out infinite}
+    @keyframes cfloat{0%{opacity:0;transform:translateY(20px)}40%{opacity:1}100%{opacity:0;transform:translateY(-100px)}}
+    .match-icon{font-size:60px;animation:popIn .5s cubic-bezier(.34,1.56,.64,1) both;margin-bottom:10px}
+    .match-h{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;color:var(--text);margin-bottom:4px}
+    .match-sub{font-size:14px;color:var(--text2);margin-bottom:22px}
+    .match-acard{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:14px;display:flex;gap:12px;margin-bottom:22px}
+    .buddy-wrap{width:100%;display:flex;flex-direction:column;align-items:center;margin-bottom:22px}
+    .buddy-lbl{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px}
+    .buddy-av{width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;margin-bottom:10px;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--border),0 0 20px rgba(200,241,53,.15)}
+    .buddy-name{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:var(--text);margin-bottom:6px}
+    .buddy-score{display:flex;align-items:center;gap:5px;background:var(--bg3);padding:5px 14px;border-radius:20px;font-size:13px;color:var(--text2);border:1px solid var(--border)}
+    .match-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-bottom:16px}
+    .mbtn-primary{padding:14px;background:var(--accent);color:#0a0a0a;border:none;border-radius:14px;font-size:14px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif}
+    .mbtn-secondary{padding:14px;background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:14px;font-size:14px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif}
+    .safety{width:100%;background:rgba(34,197,94,.08);border-left:3px solid #22c55e;border-radius:0 12px 12px 0;padding:12px 14px;display:flex;gap:10px}
+    .safety-t{font-size:13px;font-weight:700;color:#22c55e;margin-bottom:2px}
+    .safety-s{font-size:12px;color:rgba(34,197,94,.7);line-height:1.4}
+
+    /* MESSAGES */
+    .msg-nav{padding:calc(var(--safe-top)+6px) 20px 14px;flex-shrink:0}
+    .msg-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--text);margin-bottom:14px}
+    .msg-search{display:flex;align-items:center;gap:10px;background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:11px 14px}
+    .msg-search input{flex:1;background:none;border:none;outline:none;font-size:14px;color:var(--text);font-family:'DM Sans',sans-serif}
+    .msg-search input::placeholder{color:var(--text3)}
+    .conv-list{padding:0 16px 100px;display:flex;flex-direction:column;gap:2px}
+    .conv{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--border);cursor:pointer;transition:opacity .12s;animation:fadeUp .4s ease both}
+    .conv:active{opacity:.7}
+    .conv:nth-child(1){animation-delay:.05s}.conv:nth-child(2){animation-delay:.1s}.conv:nth-child(3){animation-delay:.15s}
+    .conv-av{width:50px;height:50px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;flex-shrink:0;position:relative}
+    .conv-online{position:absolute;bottom:1px;right:1px;width:12px;height:12px;background:#22c55e;border-radius:50%;border:2px solid var(--bg)}
+    .conv-body{flex:1;min-width:0}
+    .conv-row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
+    .conv-name{font-size:15px;font-weight:600;color:var(--text)}
+    .conv-time{font-size:11px;color:var(--text3)}
+    .conv-preview{font-size:13px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .conv-unread{width:18px;height:18px;background:var(--accent);color:#0a0a0a;border-radius:50%;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+    .msg-activity-card{margin:0 16px 12px;background:var(--bg3);border:1px solid rgba(200,241,53,.2);border-radius:16px;padding:12px 14px;display:flex;gap:10px;align-items:center;cursor:pointer}
+    .mac-info-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:2px}
+    .mac-info-meta{font-size:11px;color:var(--text2)}
+    .mac-badge{margin-left:auto;padding:4px 8px;background:rgba(200,241,53,.1);color:var(--accent);border-radius:8px;font-size:10px;font-weight:700;white-space:nowrap;flex-shrink:0}
+    .chat-screen{position:absolute;inset:0;background:var(--bg);display:flex;flex-direction:column;z-index:150;transform:translateX(100%);transition:transform .3s cubic-bezier(.25,1,.5,1)}
+    .chat-screen.open{transform:translateX(0)}
+    .chat-nav{padding:calc(var(--safe-top)+6px) 16px 12px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);flex-shrink:0}
+    .chat-back{width:36px;height:36px;border-radius:50%;background:var(--bg3);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;flex-shrink:0}
+    .chat-av{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0}
+    .chat-name{font-size:16px;font-weight:700;color:var(--text)}
+    .chat-status{font-size:11px;color:#22c55e}
+    .chat-messages{flex:1;overflow-y:auto;scrollbar-width:none;padding:16px}
+    .chat-messages::-webkit-scrollbar{display:none}
+    .bubble-wrap{display:flex;margin-bottom:12px}
+    .bubble-wrap.mine{justify-content:flex-end}
+    .bubble{max-width:75%;padding:10px 14px;border-radius:18px;font-size:14px;line-height:1.45}
+    .bubble.theirs{background:var(--bg3);color:var(--text);border-radius:4px 18px 18px 18px}
+    .bubble.mine{background:var(--accent);color:#0a0a0a;border-radius:18px 4px 18px 18px;font-weight:500}
+    .bubble-time{font-size:10px;color:var(--text3);margin-top:4px;padding:0 4px}
+    .chat-input-bar{padding:10px 16px calc(10px + var(--safe-bottom));border-top:1px solid var(--border);display:flex;gap:8px;align-items:center;flex-shrink:0}
+    .chat-input{flex:1;padding:11px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:22px;font-size:14px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none}
+    .chat-input:focus{border-color:rgba(200,241,53,.4)}
+    .chat-input::placeholder{color:var(--text3)}
+    .chat-send{width:40px;height:40px;border-radius:50%;background:var(--accent);border:none;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+    /* CIRCLE */
+    .circle-nav{padding:calc(var(--safe-top)+6px) 20px 14px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+    .circle-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--text)}
+    .circle-add-btn{width:36px;height:36px;border-radius:50%;background:var(--accent);border:none;display:flex;align-items:center;justify-content:center;font-size:18px;color:#0a0a0a;cursor:pointer;font-weight:700}
+    .stories-row{display:flex;gap:14px;padding:0 16px 16px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+    .stories-row::-webkit-scrollbar{display:none}
+    .story-item{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;flex-shrink:0}
+    .story-ring{width:64px;height:64px;border-radius:50%;padding:3px;background:linear-gradient(135deg,var(--accent),#22c55e);position:relative}
+    .story-ring.seen{background:var(--bg3);padding:3px}
+    .story-ring-inner{width:100%;height:100%;border-radius:50%;background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;border:2.5px solid var(--bg)}
+    .story-add-ring{width:64px;height:64px;border-radius:50%;background:var(--bg3);border:2px dashed var(--border);display:flex;align-items:center;justify-content:center;font-size:24px;cursor:pointer;color:var(--text3);flex-shrink:0}
+    .story-name{font-size:11px;color:var(--text2);text-align:center;max-width:64px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .journey-section{padding:0 16px;margin-bottom:16px}
+    .journey-h{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+    .journey-card{background:var(--bg2);border:1px solid var(--border);border-radius:20px;overflow:hidden;margin-bottom:12px;cursor:pointer;transition:border-color .12s;animation:fadeUp .4s ease both}
+    .journey-card:hover{border-color:rgba(200,241,53,.2)}
+    .journey-thumb{height:160px;display:flex;align-items:center;justify-content:center;font-size:60px;position:relative;background:var(--bg3)}
+    .journey-24h{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.7);color:var(--text);font-size:10px;font-weight:600;padding:3px 8px;border-radius:8px}
+    .journey-highlight{position:absolute;top:10px;left:10px;background:var(--accent);color:#0a0a0a;font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px}
+    .journey-anon{position:absolute;top:10px;left:10px;background:var(--bg);color:var(--text2);font-size:10px;font-weight:600;padding:3px 8px;border-radius:8px;border:1px solid var(--border)}
+    .journey-body{padding:14px}
+    .journey-user{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+    .journey-av{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+    .journey-username{font-size:13px;font-weight:600;color:var(--text)}
+    .journey-earn{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:11px;color:var(--gold);font-weight:600}
+    .journey-when{font-size:11px;color:var(--text3);margin-left:auto}
+    .journey-caption{font-size:14px;color:var(--text2);line-height:1.5;margin-bottom:10px}
+    .journey-links{display:flex;gap:8px;flex-wrap:wrap}
+    .journey-link{display:flex;align-items:center;gap:5px;padding:5px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;font-size:11px;font-weight:600;color:var(--text2);cursor:pointer;transition:all .12s}
+    .journey-link:hover{border-color:rgba(200,241,53,.3);color:var(--accent)}
+    .journey-actions{display:flex;gap:16px;border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+    .journey-action{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text3);cursor:pointer}
+    /* Anonymous post banner */
+    .anon-banner{background:var(--bg3);border:1px solid var(--border);border-radius:16px;padding:14px 16px;margin:0 16px 16px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:border-color .15s}
+    .anon-banner:hover{border-color:rgba(200,241,53,.3)}
+    .anon-icon{font-size:24px;flex-shrink:0}
+    .anon-title{font-size:14px;font-weight:600;color:var(--text)}
+    .anon-sub{font-size:11px;color:var(--text2)}
+    .anon-earn{margin-left:auto;font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--gold);white-space:nowrap}
+
+    /* ═══════════ WALLET ═══════════ */
+    .wallet-hero{margin:0 16px 20px;background:linear-gradient(135deg,#0a1a0a 0%,#0f2010 50%,#0a1a0a 100%);border:1px solid rgba(34,197,94,.25);border-radius:24px;padding:24px;position:relative;overflow:hidden;animation:glow 3s ease infinite}
+    .wallet-hero::before{content:'';position:absolute;top:-60px;right:-60px;width:180px;height:180px;background:radial-gradient(circle,rgba(34,197,94,.12) 0%,transparent 70%);pointer-events:none}
+    .wallet-hero::after{content:'BUDDY\AWALLET';position:absolute;bottom:-10px;right:16px;font-family:'Syne',sans-serif;font-size:48px;font-weight:800;color:rgba(34,197,94,.04);pointer-events:none;white-space:pre;line-height:1}
+    .wallet-label{font-size:11px;font-weight:700;color:rgba(34,197,94,.6);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px}
+    .wallet-balance{font-family:'Syne',sans-serif;font-size:40px;font-weight:800;color:var(--text);letter-spacing:-1px;margin-bottom:4px}
+    .wallet-sub{font-size:13px;color:rgba(34,197,94,.5);margin-bottom:20px}
+    .wallet-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .wallet-action{background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.15);border-radius:14px;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;transition:all .15s}
+    .wallet-action:hover{background:rgba(34,197,94,.14)}
+    .wallet-action:active{transform:scale(.96)}
+    .wallet-action-icon{font-size:20px}
+    .wallet-action-lbl{font-size:10px;font-weight:600;color:rgba(34,197,94,.7)}
+    /* Virtual card */
+    .vcard{margin:0 16px 20px;background:linear-gradient(135deg,#0f2010,#162818,#1a3020);border:1px solid rgba(34,197,94,.3);border-radius:20px;padding:20px;position:relative;overflow:hidden;cursor:pointer}
+    .vcard::before{content:'';position:absolute;top:-30px;right:-30px;width:140px;height:140px;border-radius:50%;background:rgba(34,197,94,.06);pointer-events:none}
+    .vcard-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px}
+    .vcard-logo{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--accent)}
+    .vcard-type{font-size:12px;color:rgba(34,197,94,.5);font-weight:600}
+    .vcard-chip{font-size:24px}
+    .vcard-number{font-family:'Courier New',monospace;font-size:15px;letter-spacing:3px;color:rgba(255,255,255,.4);margin-bottom:14px}
+    .vcard-bottom{display:flex;justify-content:space-between;align-items:flex-end}
+    .vcard-name{font-size:13px;font-weight:700;color:rgba(255,255,255,.6);letter-spacing:.05em}
+    .vcard-add{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.3);border:1px solid rgba(34,197,94,.3);border-radius:10px;padding:5px 10px}
+    .vcard-add-icon{font-size:14px}
+    .vcard-add-text{font-size:11px;font-weight:600;color:rgba(34,197,94,.8)}
+    /* Split section */
+    .wallet-section-h{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--text);margin-bottom:12px;padding:0 16px}
+    .split-list{padding:0 16px;display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+    .split-card{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:14px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:border-color .15s;animation:fadeUp .4s ease both}
+    .split-card:hover{border-color:rgba(34,197,94,.2)}
+    .split-icon{font-size:24px;flex-shrink:0}
+    .split-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:2px}
+    .split-meta{font-size:12px;color:var(--text2)}
+    .split-right{margin-left:auto;text-align:right}
+    .split-amount{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--green)}
+    .split-status{font-size:11px;color:var(--text3)}
+    /* Progress bar */
+    .split-progress-wrap{padding:0 16px;margin-bottom:8px}
+    .split-progress-bar{height:4px;background:var(--bg3);border-radius:2px;margin-top:6px;overflow:hidden}
+    .split-progress-fill{height:100%;border-radius:2px;background:var(--green);transition:width .5s ease}
+    /* Sponsor moments */
+    .sponsor-list{padding:0 16px;display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+    .sponsor-card{background:linear-gradient(135deg,#1a0f1a,#20101a);border:1px solid rgba(168,85,247,.2);border-radius:16px;padding:14px;display:flex;align-items:center;gap:12px;cursor:pointer;transition:border-color .15s;animation:fadeUp .4s ease both}
+    .sponsor-card:hover{border-color:rgba(168,85,247,.4)}
+    .sponsor-icon{font-size:26px;flex-shrink:0}
+    .sponsor-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:2px}
+    .sponsor-sub{font-size:12px;color:var(--text2)}
+    .sponsor-badge{margin-left:auto;padding:5px 10px;background:rgba(168,85,247,.1);border:1px solid rgba(168,85,247,.2);border-radius:10px;font-size:11px;font-weight:700;color:var(--purple);white-space:nowrap}
+    /* Tx list */
+    .tx-list{padding:0 16px;display:flex;flex-direction:column;gap:6px;margin-bottom:100px}
+    .tx-item{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:12px;animation:fadeUp .4s ease both}
+    .tx-item:nth-child(1){animation-delay:.05s}.tx-item:nth-child(2){animation-delay:.1s}.tx-item:nth-child(3){animation-delay:.15s}
+    .tx-icon{font-size:20px;flex-shrink:0}
+    .tx-desc{font-size:13px;font-weight:500;color:var(--text);margin-bottom:2px}
+    .tx-meta{font-size:11px;color:var(--text3)}
+    .tx-amount{margin-left:auto;font-family:'Syne',sans-serif;font-size:15px;font-weight:700}
+    .tx-amount.credit{color:var(--green)}
+    .tx-amount.debit{color:var(--text2)}
+
+    /* COINS */
+    .coins-nav{padding:calc(var(--safe-top)+6px) 20px 14px;flex-shrink:0}
+    .coins-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--text)}
+    .coins-body{flex:1;overflow-y:auto;scrollbar-width:none;padding:0 16px 100px}
+    .coins-body::-webkit-scrollbar{display:none}
+    .terminal{background:#0d1117;border:1px solid #30363d;border-radius:16px;padding:20px;margin-bottom:20px;font-family:'Courier New',monospace;position:relative;overflow:hidden}
+    .terminal::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 28px,rgba(0,255,0,.015) 28px,rgba(0,255,0,.015) 29px);pointer-events:none}
+    .term-bar{display:flex;gap:6px;margin-bottom:16px;align-items:center}
+    .term-dot{width:12px;height:12px;border-radius:50%}
+    .term-title{font-size:11px;color:#8b949e;margin-left:8px}
+    .term-line{font-size:12px;line-height:1.8;color:#7ee787}
+    .term-line.dim{color:#8b949e}.term-line.warn{color:#f0883e}.term-line.accent{color:#58a6ff}
+    .term-cursor{display:inline-block;width:8px;height:14px;background:#7ee787;animation:pulse .8s infinite;vertical-align:bottom;margin-left:2px}
+    .term-spinner{display:inline-block;animation:spin 1s linear infinite;margin-right:4px}
+    .coin-hero{background:linear-gradient(135deg,#1a1500,#201a00);border:1px solid rgba(245,158,11,.3);border-radius:20px;padding:24px;margin-bottom:16px;text-align:center;position:relative;overflow:hidden}
+    .coin-hero::before{content:'🔒';position:absolute;font-size:80px;opacity:.04;top:50%;left:50%;transform:translate(-50%,-50%)}
+    .coin-icon{font-size:48px;margin-bottom:8px}
+    .coin-balance-label{font-size:11px;font-weight:700;color:rgba(245,158,11,.6);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+    .coin-balance{font-family:'Syne',sans-serif;font-size:42px;font-weight:800;color:var(--gold);margin-bottom:4px}
+    .coin-value{font-size:13px;color:rgba(245,158,11,.5);margin-bottom:16px}
+    .coin-locked{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.2);border-radius:20px;font-size:12px;color:rgba(245,158,11,.6);font-weight:500}
+    /* Airdrop milestones */
+    .airdrop-section{background:linear-gradient(135deg,#0a0a1a,#0f0f20);border:1px solid rgba(99,102,241,.3);border-radius:20px;padding:20px;margin-bottom:20px}
+    .airdrop-h{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:var(--text);margin-bottom:4px}
+    .airdrop-sub{font-size:12px;color:var(--text2);margin-bottom:16px}
+    .milestone{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    .milestone-line{position:relative}
+    .milestone-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--bg3);flex-shrink:0}
+    .milestone-dot.done{background:var(--accent);border-color:var(--accent)}
+    .milestone-dot.next{background:var(--bg3);border-color:rgba(99,102,241,.5);animation:pulse 2s infinite}
+    .milestone-dot.future{background:var(--bg3);border-color:var(--bg3)}
+    .milestone-info{flex:1}
+    .milestone-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:2px}
+    .milestone-desc{font-size:12px;color:var(--text2)}
+    .milestone-reward{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--gold)}
+    .milestone-track{width:100%;height:3px;background:var(--bg3);border-radius:2px;margin:12px 0}
+    .milestone-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--accent),rgba(99,102,241,.8));transition:width 1s ease}
+    .milestone-progress-label{display:flex;justify-content:space-between;font-size:11px;color:var(--text3);margin-bottom:4px}
+    /* earn ways */
+    .earn-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+    .earn-item{background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px}
+    .earn-icon{font-size:22px;flex-shrink:0}
+    .earn-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:2px}
+    .earn-desc{font-size:12px;color:var(--text2)}
+    .earn-coins{margin-left:auto;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--gold);white-space:nowrap}
+    .roadmap-list{display:flex;flex-direction:column;gap:8px;margin-bottom:20px}
+    .road-item{background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:14px;display:flex;align-items:center;gap:12px}
+    .road-icon{font-size:22px;flex-shrink:0}
+    .road-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:2px}
+    .road-sub{font-size:12px;color:var(--text2)}
+    .road-badge{margin-left:auto;padding:4px 10px;border-radius:10px;font-size:10px;font-weight:700;white-space:nowrap;flex-shrink:0}
+    .road-badge.soon{background:rgba(200,241,53,.1);color:var(--accent)}
+    .road-badge.wip{background:rgba(245,158,11,.1);color:var(--gold)}
+    .road-badge.future{background:var(--bg2);color:var(--text3)}
+    .notify-btn{width:100%;padding:15px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:16px;color:var(--gold);font-size:15px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;transition:all .15s;margin-bottom:10px}
+    .notify-btn:active{background:rgba(245,158,11,.2)}
+
+    /* PROFILE */
+    .profile-top{padding:calc(var(--safe-top)+6px) 20px 14px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+    .profile-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--text)}
+    .profile-body{padding:0 16px 100px}
+    .profile-hero{display:flex;flex-direction:column;align-items:center;padding:16px 0 20px}
+    .profile-av{width:84px;height:84px;border-radius:50%;background:rgba(200,241,53,.1);color:var(--accent);display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-size:32px;font-weight:800;margin-bottom:12px;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--border),0 0 30px rgba(200,241,53,.1);position:relative}
+    .verified-b{position:absolute;bottom:0;right:0;font-size:18px;background:var(--bg);border-radius:50%;padding:1px}
+    .p-name{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--text);margin-bottom:3px}
+    .p-since{font-size:12px;color:var(--text3);margin-bottom:12px}
+    .p-score{display:flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:6px 14px;font-size:14px;font-weight:600;color:var(--text);margin-bottom:10px}
+    .p-coin-row{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#1a1500,#201a00);border:1px solid rgba(245,158,11,.3);border-radius:16px;padding:10px 14px;margin-bottom:12px;cursor:pointer}
+    .p-coin-bal{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--gold)}
+    .p-coin-label{font-size:12px;color:rgba(245,158,11,.6)}
+    .gift-btn{margin-left:auto;padding:6px 12px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:10px;font-size:12px;font-weight:700;color:var(--gold);cursor:pointer;font-family:'Syne',sans-serif}
+    .p-wallet-row{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#0a1a0a,#0f200f);border:1px solid rgba(34,197,94,.25);border-radius:16px;padding:10px 14px;margin-bottom:20px;cursor:pointer}
+    .p-wallet-bal{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--green)}
+    .p-wallet-label{font-size:12px;color:rgba(34,197,94,.5)}
+    .topup-btn{margin-left:auto;padding:6px 12px;background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);border-radius:10px;font-size:12px;font-weight:700;color:var(--green);cursor:pointer;font-family:'Syne',sans-serif}
+    .interests{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:20px}
+    .itag{padding:7px 14px;background:var(--bg3);color:var(--text2);border-radius:20px;font-size:12px;font-weight:500;border:1px solid var(--border)}
+    .stats-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px}
+    .stat{background:var(--bg3);border:1px solid var(--border);border-radius:16px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:4px}
+    .stat-num{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--text)}
+    .stat-lbl{font-size:9px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.05em}
+    .section-h{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--text);margin-bottom:12px}
+    .rev-card{background:var(--bg3);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:8px}
+    .rev-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+    .rev-av{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+    .rev-name{font-size:14px;font-weight:600;color:var(--text)}.rev-act{font-size:11px;color:var(--text3)}
+    .rev-stars{color:#facc15;font-size:12px;letter-spacing:1px}
+    .rev-text{font-size:13px;color:var(--text2);margin-bottom:8px;line-height:1.45}
+    .rev-tags{display:flex;gap:5px;flex-wrap:wrap}
+    .rtag{padding:3px 8px;background:rgba(34,197,94,.1);color:#4ade80;border-radius:6px;font-size:11px;font-weight:600}
+
+    /* EXPLORE */
+    .explore-nav{padding:calc(var(--safe-top)+6px) 16px 12px;flex-shrink:0}
+    .explore-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--text);margin-bottom:12px}
+    .search-bar{display:flex;align-items:center;gap:10px;background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:12px 14px}
+    .search-bar input{flex:1;background:none;border:none;outline:none;font-size:14px;color:var(--text);font-family:'DM Sans',sans-serif}
+    .search-bar input::placeholder{color:var(--text3)}
+    .exp-section{padding:0 16px;margin-bottom:20px}
+    .exp-section-h{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+    .city-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+    .city-chips::-webkit-scrollbar{display:none}
+    .city-chip{white-space:nowrap;padding:8px 16px;border-radius:30px;font-size:13px;font-weight:500;border:1px solid var(--border);background:var(--bg3);color:var(--text2);cursor:pointer;transition:all .15s;font-family:'DM Sans',sans-serif}
+    .city-chip.on{background:var(--accent);color:#0a0a0a;border-color:var(--accent);font-weight:600}
+    .map-box{margin:0 16px 20px;background:var(--bg3);border:1px solid var(--border);border-radius:18px;height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+    .exp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .exp-card{background:var(--bg2);border:1px solid var(--border);border-radius:18px;overflow:hidden;cursor:pointer;transition:transform .12s;animation:fadeUp .4s ease both}
+    .exp-card:active{transform:scale(.97)}
+    .exp-card:nth-child(1){animation-delay:.05s}.exp-card:nth-child(2){animation-delay:.1s}.exp-card:nth-child(3){animation-delay:.15s}.exp-card:nth-child(4){animation-delay:.2s}.exp-card:nth-child(5){animation-delay:.25s}.exp-card:nth-child(6){animation-delay:.3s}
+    .exp-thumb{height:80px;display:flex;align-items:center;justify-content:center;font-size:34px}
+    .exp-body{padding:10px 12px 12px}
+    .exp-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px;line-height:1.3}
+    .exp-meta{font-size:11px;color:var(--text3);margin-bottom:7px}
+    .exp-footer{display:flex;align-items:center;justify-content:space-between}
+    .exp-city{font-size:10px;color:var(--text3)}.exp-spots{font-size:10px;font-weight:600;color:var(--accent)}
+    .trend-list{display:flex;flex-direction:column;gap:8px}
+    .trend-item{background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:13px 14px;display:flex;align-items:center;gap:12px;cursor:pointer;animation:fadeUp .4s ease both}
+    .trend-rank{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;color:var(--text3);width:28px;flex-shrink:0}
+    .trend-info{flex:1}.trend-name{font-size:14px;font-weight:600;color:var(--text);margin-bottom:2px}
+    .trend-count{font-size:11px;color:var(--text3)}
+
+    /* MODAL */
+    .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .25s}
+    .modal-bg.open{opacity:1;pointer-events:all}
+    .modal{background:var(--bg2);border-radius:28px 28px 0 0;border:1px solid var(--border);border-bottom:none;width:100%;max-width:480px;padding:8px 20px calc(30px + var(--safe-bottom));transform:translateY(40px);transition:transform .3s cubic-bezier(.34,1.2,.64,1)}
+    .modal-bg.open .modal{transform:translateY(0)}
+    .modal-handle{width:40px;height:4px;background:var(--bg3);border-radius:2px;margin:10px auto 20px}
+    .modal-h{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--text);margin-bottom:4px}
+    .modal-sub{font-size:14px;color:var(--text2);margin-bottom:22px}
+    .plan-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+    .plan{border:1px solid var(--border);border-radius:16px;padding:16px;cursor:pointer;position:relative}
+    .plan.featured{border-color:var(--accent);background:rgba(200,241,53,.05)}
+    .plan-badge{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:var(--accent);color:#0a0a0a;font-size:10px;font-weight:700;padding:3px 10px;border-radius:10px;white-space:nowrap}
+    .plan-name{font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+    .plan-price{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--text)}
+    .plan-period{font-size:11px;color:var(--text3)}
+    .plan-features{margin-top:10px;display:flex;flex-direction:column;gap:4px}
+    .plan-feat{font-size:12px;color:var(--text2)}
+    .modal-cta{width:100%;padding:16px;background:var(--accent);color:#0a0a0a;border:none;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;margin-bottom:10px}
+    .modal-dismiss{width:100%;padding:12px;background:none;color:var(--text3);border:none;font-size:14px;cursor:pointer;font-family:'DM Sans',sans-serif}
+
+    /* ONBOARDING */
+    #onboarding{position:absolute;inset:0;z-index:300;background:var(--bg)}
+    .ob-screen{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);transition:opacity .3s ease,transform .3s ease}
+    .ob-screen.hidden{opacity:0;pointer-events:none;transform:translateX(40px)}
+    .ob-progress{display:flex;gap:6px;padding:calc(var(--safe-top)+14px) 24px 0;flex-shrink:0}
+    .ob-pip{flex:1;height:3px;background:var(--bg3);border-radius:2px;transition:background .3s}
+    .ob-pip.done{background:var(--accent)}
+    .ob-body{flex:1;overflow-y:auto;scrollbar-width:none;padding:28px 24px 0}
+    .ob-body::-webkit-scrollbar{display:none}
+    .ob-icon{font-size:52px;margin-bottom:20px}
+    .ob-h{font-family:'Syne',sans-serif;font-size:30px;font-weight:800;color:var(--text);line-height:1.15;margin-bottom:10px}
+    .ob-h span{color:var(--accent)}
+    .ob-sub{font-size:15px;color:var(--text2);line-height:1.6;margin-bottom:28px}
+    .ob-input{width:100%;padding:16px 18px;background:var(--bg3);border:1px solid var(--border);border-radius:16px;font-size:16px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none;margin-bottom:12px;transition:border-color .15s}
+    .ob-input:focus{border-color:rgba(200,241,53,.5)}
+    .ob-input::placeholder{color:var(--text3)}
+    .ob-interests{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+    .ob-int{background:var(--bg3);border:1px solid var(--border);border-radius:16px;padding:14px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;transition:all .15s}
+    .ob-int.picked{border-color:var(--accent);background:rgba(200,241,53,.08)}
+    .ob-int-icon{font-size:26px}.ob-int-lbl{font-size:11px;font-weight:600;color:var(--text2);text-align:center}
+    .ob-int.picked .ob-int-lbl{color:var(--accent)}
+    .ob-cities{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+    .ob-city{background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:all .15s}
+    .ob-city.picked{border-color:var(--accent);background:rgba(200,241,53,.06)}
+    .ob-city-name{font-size:15px;font-weight:600;color:var(--text)}.ob-city-sub{font-size:12px;color:var(--text3)}
+    .ob-city-check{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px;transition:all .15s}
+    .ob-city.picked .ob-city-check{background:var(--accent);border-color:var(--accent);color:#0a0a0a;font-weight:700}
+    .ob-footer{padding:14px 24px calc(20px + var(--safe-bottom));flex-shrink:0}
+    .ob-btn{width:100%;padding:17px;background:var(--accent);color:#0a0a0a;border:none;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;transition:transform .12s}
+    .ob-btn:active{transform:scale(.98)}
+    .ob-btn.ghost{background:transparent;color:var(--text3);border:1px solid var(--border);margin-top:10px;font-weight:500;font-size:14px}
+    .ob-splash{display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(var(--safe-top)+40px) 24px 0}
+    .ob-splash-logo{font-family:'Syne',sans-serif;font-size:58px;font-weight:800;color:var(--accent);letter-spacing:-2px;margin-bottom:8px;animation:popIn .6s cubic-bezier(.34,1.56,.64,1) both}
+    .ob-splash-tag{font-size:16px;color:var(--text2);margin-bottom:40px;animation:fadeUp .5s .2s ease both}
+    .ob-splash-cards{width:100%;display:flex;flex-direction:column;gap:10px;animation:fadeUp .5s .35s ease both}
+    .ob-splash-card{background:var(--bg3);border:1px solid var(--border);border-radius:16px;padding:14px 16px;display:flex;align-items:flex-start;gap:12px;text-align:left}
+    .ob-splash-card-icon{font-size:24px;flex-shrink:0;margin-top:2px}
+    .ob-splash-card-text{font-size:14px;color:var(--text2);line-height:1.5}
+    .ob-splash-card-text strong{color:var(--text);font-weight:600}
+    .waitlist-section{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin:0 16px 16px}
+    .wl-h{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;color:var(--text);margin-bottom:4px}
+    .wl-s{font-size:13px;color:var(--text2);margin-bottom:14px}
+    .wl-row{display:flex;gap:8px}
+    .wl-input{flex:1;padding:11px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:12px;font-size:13px;color:var(--text);font-family:'DM Sans',sans-serif;outline:none}
+    .wl-btn{padding:11px 16px;background:var(--accent);color:#0a0a0a;border:none;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;white-space:nowrap}
+    .wl-success{font-size:13px;color:#4ade80;text-align:center;padding:8px 0;display:none}
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ═══ ONBOARDING ═══ -->
+  <div id="onboarding">
+    <div class="ob-screen" id="ob-0">
+      <div class="ob-body" style="padding-top:0;overflow-y:auto;scrollbar-width:none;">
+        <div class="ob-splash">
+          <div class="ob-splash-logo">buddy</div>
+          <div class="ob-splash-tag">Find your people. Do more things.</div>
+          <div class="ob-splash-cards">
+            <div class="ob-splash-card"><div class="ob-splash-card-icon">🍜</div><div class="ob-splash-card-text"><strong>Try that restaurant</strong> — find someone just as excited to go.</div></div>
+            <div class="ob-splash-card"><div class="ob-splash-card-icon">💸</div><div class="ob-splash-card-text"><strong>Split, pay, earn</strong> — your little bro who handles the money side too.</div></div>
+            <div class="ob-splash-card"><div class="ob-splash-card-icon">🪙</div><div class="ob-splash-card-text"><strong>Earn Buddy Coins</strong> — chat, post, hang out. Every action builds your bag.</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="ob-footer">
+        <button class="ob-btn" onclick="obNext(1)">Let's go →</button>
+        <button class="ob-btn ghost" onclick="skipOnboarding()">I already have an account</button>
+      </div>
+    </div>
+    <div class="ob-screen hidden" id="ob-1">
+      <div class="ob-progress"><div class="ob-pip done"></div><div class="ob-pip"></div><div class="ob-pip"></div><div class="ob-pip"></div></div>
+      <div class="ob-body">
+        <div class="ob-icon">👋</div>
+        <div class="ob-h">What should we<br/><span>call you?</span></div>
+        <div class="ob-sub">Just your first name. You're in control of how much you share.</div>
+        <input class="ob-input" type="text" placeholder="Your first name" id="ob-name" maxlength="30"/>
+        <input class="ob-input" type="email" placeholder="Email address" id="ob-email"/>
+      </div>
+      <div class="ob-footer"><button class="ob-btn" onclick="obNext(2)">Continue →</button></div>
+    </div>
+    <div class="ob-screen hidden" id="ob-2">
+      <div class="ob-progress"><div class="ob-pip done"></div><div class="ob-pip done"></div><div class="ob-pip"></div><div class="ob-pip"></div></div>
+      <div class="ob-body">
+        <div class="ob-icon">✨</div>
+        <div class="ob-h">What are you<br/><span>into?</span></div>
+        <div class="ob-sub">Pick at least 2. We match you with people who share your vibe.</div>
+        <div class="ob-interests">
+          <div class="ob-int" onclick="toggleInt(this)"><div class="ob-int-icon">🍜</div><div class="ob-int-lbl">Food</div></div>
+          <div class="ob-int" onclick="toggleInt(this)"><div class="ob-int-icon">✈️</div><div class="ob-int-lbl">Travel</div></div>
+          <div class="ob-int" onclick="toggleInt(this)"><div class="ob-int-icon">🎬</div><div class="ob-int-lbl">Film</div></div>
+          <div class="ob-int" onclick="toggleInt(this)"><div class="ob-int-icon">🌿</div><div class="ob-int-lbl">Outdoors</div></div>
+          <div class="ob-int" onclick="toggleInt(this)"><div class="ob-int-icon">🎵</div><div class="ob-int-lbl">Music</div></div>
+          <div class="ob-int" onclick="toggleInt(this)"><div class="ob-int-icon">🎨</div><div class="ob-int-lbl">Arts</div></div>
+          <div class="ob-int" onclick="toggleInt(this)"><div class="ob-int-icon">🏃</div><div class="ob-int-lbl">Active</div></div>
+          <div class="ob-int" onclick="toggleInt(this)"><div class="ob-int-icon">🎮</div><div class="ob-int-lbl">Gaming</div></div>
+          <div class="ob-int" onclick="toggleInt(this)"><div class="ob-int-icon">☕</div><div class="ob-int-lbl">Coffee</div></div>
+        </div>
+      </div>
+      <div class="ob-footer"><button class="ob-btn" onclick="obNext(3)">Continue →</button></div>
+    </div>
+    <div class="ob-screen hidden" id="ob-3">
+      <div class="ob-progress"><div class="ob-pip done"></div><div class="ob-pip done"></div><div class="ob-pip done"></div><div class="ob-pip"></div></div>
+      <div class="ob-body">
+        <div class="ob-icon">📍</div>
+        <div class="ob-h">Where are<br/><span>you based?</span></div>
+        <div class="ob-sub">We'll show activities near you. Change this anytime.</div>
+        <div class="ob-cities">
+          <div class="ob-city" onclick="selCity(this)"><div><div class="ob-city-name">Toronto</div><div class="ob-city-sub">Canada · Launch city</div></div><div class="ob-city-check"></div></div>
+          <div class="ob-city" onclick="selCity(this)"><div><div class="ob-city-name">London</div><div class="ob-city-sub">United Kingdom</div></div><div class="ob-city-check"></div></div>
+          <div class="ob-city picked" onclick="selCity(this)"><div><div class="ob-city-name">Birmingham</div><div class="ob-city-sub">United Kingdom</div></div><div class="ob-city-check">✓</div></div>
+          <div class="ob-city" onclick="selCity(this)"><div><div class="ob-city-name">Lagos</div><div class="ob-city-sub">Nigeria</div></div><div class="ob-city-check"></div></div>
+          <div class="ob-city" onclick="selCity(this)"><div><div class="ob-city-name">New York</div><div class="ob-city-sub">United States</div></div><div class="ob-city-check"></div></div>
+          <div class="ob-city" onclick="selCity(this)"><div><div class="ob-city-name">Manchester</div><div class="ob-city-sub">United Kingdom</div></div><div class="ob-city-check"></div></div>
+        </div>
+      </div>
+      <div class="ob-footer"><button class="ob-btn" onclick="finishOnboarding()">Start exploring →</button></div>
+    </div>
+  </div>
+
+  <!-- ═══ HOME ═══ -->
+  <div class="screen" id="s-home">
+    <div class="status"><span>9:41</span><span style="font-size:12px;font-weight:600;">▲▲ WiFi 🔋</span></div>
+    <div class="top-nav"><span class="nav-logo">buddy</span><button class="nav-icon-btn" onclick="openUpgrade()">⚡<span class="notif-dot"></span></button></div>
+    <div class="filters">
+      <button class="filter on" onclick="setFilter(this)">All</button>
+      <button class="filter off" onclick="setFilter(this)">🍜 Food</button>
+      <button class="filter off" onclick="setFilter(this)">🎬 Film</button>
+      <button class="filter off" onclick="setFilter(this)">✈️ Travel</button>
+      <button class="filter off" onclick="setFilter(this)">🌿 Outdoors</button>
+    </div>
+    <div class="scroll">
+      <div class="waitlist-section">
+        <div class="wl-h">🚀 Buddy is launching soon</div>
+        <div class="wl-s">Early access + 1 month free Buddy+ + 50 coins on signup</div>
+        <div class="wl-row"><input class="wl-input" type="email" placeholder="your@email.com" id="wl-email"/><button class="wl-btn" onclick="joinWaitlist()">Join</button></div>
+        <div class="wl-success" id="wl-success">✅ You're on the list! 50 coins reserved 🪙</div>
+      </div>
+      <div class="premium-banner" onclick="openUpgrade()">
+        <div class="premium-label">✦ Buddy+</div><div class="premium-title">Unlock unlimited activities</div><div class="premium-sub">Advanced filters · Priority matching · Travel mode</div>
+        <div class="premium-price"><div class="premium-amount">$7.99</div><span class="premium-period">/month</span></div>
+      </div>
+      <div class="feed">
+        <div class="acard" onclick="go('match')"><div class="acard-top"><div class="acard-emoji">🍜</div><div><div class="acard-title">Trying the new ramen spot on King St</div><div class="acard-meta"><span>🕐 Tomorrow, 7:00 PM</span><span>📍 0.8 km away</span></div></div></div><div class="acard-footer"><div class="poster-row"><div class="avatar-xs" style="background:#2d1a0a;color:#ea580c;">S</div><span class="poster-name">Sarah</span><span>✅</span></div><div class="spots">1 spot left</div></div></div>
+        <div class="acard"><div class="acard-top"><div class="acard-emoji">🎬</div><div><div class="acard-title">Studio Ghibli marathon at mine</div><div class="acard-meta"><span>🕐 Sat, 3:00 PM</span><span>📍 2.1 km away</span></div></div></div><div class="acard-footer"><div class="poster-row"><div class="avatar-xs" style="background:#0a1525;color:#3b82f6;">M</div><span class="poster-name">Marcus</span><span>✅</span></div><div class="spots">2 spots left</div></div></div>
+        <div class="acard"><div class="acard-top"><div class="acard-emoji">🌿</div><div><div class="acard-title">Morning hike at Cedar Trail</div><div class="acard-meta"><span>🕐 Sun, 8:00 AM</span><span>📍 5.4 km away</span></div></div></div><div class="acard-footer"><div class="poster-row"><div class="avatar-xs" style="background:#0a1f0f;color:#22c55e;">P</div><span class="poster-name">Priya</span><span>✅</span></div><div class="spots">1 spot left</div></div></div>
+        <div class="acard"><div class="acard-top"><div class="acard-emoji">☕</div><div><div class="acard-title">Coffee and crosswords at Bean Bar</div><div class="acard-meta"><span>🕐 Mon, 10:00 AM</span><span>📍 1.2 km away</span></div></div></div><div class="acard-footer"><div class="poster-row"><div class="avatar-xs" style="background:#1a0f2a;color:#a855f7;">A</div><span class="poster-name">Alex</span><span>✅</span></div><div class="spots">1 spot left</div></div></div>
+      </div>
+    </div>
+    <div class="tab-bar">
+      <button class="tab on" onclick="go('home')"><span class="tab-icon">🏠</span><span>Home</span></button>
+      <button class="tab" onclick="go('explore')"><span class="tab-icon">🔍</span><span>Explore</span></button>
+      <button class="tab-plus" onclick="go('post')">+</button>
+      <button class="tab" onclick="go('circle')"><span class="tab-icon">⭕</span><span>Circle</span></button>
+      <button class="tab" onclick="go('wallet')"><span class="tab-icon">💳</span><span>Wallet</span><span class="tab-wallet-dot"></span></button>
+      <button class="tab" style="position:relative" onclick="go('coins')"><span class="tab-icon">🪙</span><span>Coins</span><span class="tab-coin-dot"></span></button>
+      <button class="tab" onclick="go('profile')"><span class="tab-icon">👤</span><span>Me</span></button>
+    </div>
+  </div>
+
+  <!-- ═══ EXPLORE ═══ -->
+  <div class="screen" id="s-explore">
+    <div class="explore-nav"><div class="explore-title">Explore</div><div class="search-bar"><span style="font-size:16px;">🔍</span><input type="text" placeholder="Search activities, cities, vibes..."/></div></div>
+    <div class="scroll">
+      <div class="exp-section"><div class="exp-section-h">City</div><div class="city-chips"><div class="city-chip on" onclick="selChip(this)">📍 Nearby</div><div class="city-chip" onclick="selChip(this)">🇨🇦 Toronto</div><div class="city-chip" onclick="selChip(this)">🇬🇧 London</div><div class="city-chip" onclick="selChip(this)">🇬🇧 Birmingham</div><div class="city-chip" onclick="selChip(this)">🇳🇬 Lagos</div><div class="city-chip" onclick="selChip(this)">🇺🇸 New York</div></div></div>
+      <div class="map-box"><div style="font-size:30px;">🗺️</div><div style="font-size:14px;font-weight:600;color:var(--text2);">Activities near you</div><div style="font-size:12px;color:var(--text3);">Map view — V5</div></div>
+      <div class="exp-section"><div class="exp-section-h">Happening soon</div><div class="exp-grid">
+        <div class="exp-card" onclick="go('match')"><div class="exp-thumb" style="background:#1a0f05;">🍜</div><div class="exp-body"><div class="exp-title">Ramen spot King St</div><div class="exp-meta">Tomorrow 7PM</div><div class="exp-footer"><div class="exp-city">📍 Toronto</div><div class="exp-spots">1 spot</div></div></div></div>
+        <div class="exp-card"><div class="exp-thumb" style="background:#0a0f1a;">🎬</div><div class="exp-body"><div class="exp-title">Ghibli Marathon</div><div class="exp-meta">Sat 3PM</div><div class="exp-footer"><div class="exp-city">📍 Toronto</div><div class="exp-spots">2 spots</div></div></div></div>
+        <div class="exp-card"><div class="exp-thumb" style="background:#0a1a0f;">🌿</div><div class="exp-body"><div class="exp-title">Cedar Trail Hike</div><div class="exp-meta">Sun 8AM</div><div class="exp-footer"><div class="exp-city">📍 Toronto</div><div class="exp-spots">1 spot</div></div></div></div>
+        <div class="exp-card"><div class="exp-thumb" style="background:#1a0f1a;">🎵</div><div class="exp-body"><div class="exp-title">Jazz Bar Friday</div><div class="exp-meta">Fri 9PM</div><div class="exp-footer"><div class="exp-city">📍 London</div><div class="exp-spots">3 spots</div></div></div></div>
+        <div class="exp-card"><div class="exp-thumb" style="background:#1a1205;">☕</div><div class="exp-body"><div class="exp-title">Coffee & Crosswords</div><div class="exp-meta">Mon 10AM</div><div class="exp-footer"><div class="exp-city">📍 Birmingham</div><div class="exp-spots">1 spot</div></div></div></div>
+        <div class="exp-card"><div class="exp-thumb" style="background:#0a1a1a;">✈️</div><div class="exp-body"><div class="exp-title">Weekend Niagara Trip</div><div class="exp-meta">Next Sat</div><div class="exp-footer"><div class="exp-city">📍 Toronto</div><div class="exp-spots">2 spots</div></div></div></div>
+      </div></div>
+      <div class="exp-section" style="padding-bottom:100px;"><div class="exp-section-h">Trending</div><div class="trend-list">
+        <div class="trend-item"><div class="trend-rank">#1</div><div style="font-size:22px;">🍜</div><div class="trend-info"><div class="trend-name">Food & Dining</div><div class="trend-count">142 activities this week</div></div><div style="font-size:14px;color:var(--text3);">→</div></div>
+        <div class="trend-item"><div class="trend-rank">#2</div><div style="font-size:22px;">✈️</div><div class="trend-info"><div class="trend-name">Travel & Trips</div><div class="trend-count">98 activities this week</div></div><div style="font-size:14px;color:var(--text3);">→</div></div>
+        <div class="trend-item"><div class="trend-rank">#3</div><div style="font-size:22px;">🎬</div><div class="trend-info"><div class="trend-name">Film & Culture</div><div class="trend-count">76 activities this week</div></div><div style="font-size:14px;color:var(--text3);">→</div></div>
+      </div></div>
+    </div>
+    <div class="tab-bar">
+      <button class="tab" onclick="go('home')"><span class="tab-icon">🏠</span><span>Home</span></button>
+      <button class="tab on" onclick="go('explore')"><span class="tab-icon">🔍</span><span>Explore</span></button>
+      <button class="tab-plus" onclick="go('post')">+</button>
+      <button class="tab" onclick="go('circle')"><span class="tab-icon">⭕</span><span>Circle</span></button>
+      <button class="tab" onclick="go('wallet')"><span class="tab-icon">💳</span><span>Wallet</span><span class="tab-wallet-dot"></span></button>
+      <button class="tab" style="position:relative" onclick="go('coins')"><span class="tab-icon">🪙</span><span>Coins</span><span class="tab-coin-dot"></span></button>
+      <button class="tab" onclick="go('profile')"><span class="tab-icon">👤</span><span>Me</span></button>
+    </div>
+  </div>
+
+  <!-- ═══ POST ═══ -->
+  <div class="screen" id="s-post">
+    <div class="back-nav"><button class="back-btn" onclick="go('home')">←</button><span class="back-title">New Activity</span></div>
+    <div class="scroll"><div class="form-wrap">
+      <div><label class="form-label">Activity Type</label><div class="cat-grid"><button class="cat-btn on" onclick="selCat(this)"><span>🍜</span><span class="cat-lbl">Food</span></button><button class="cat-btn" onclick="selCat(this)"><span>🎬</span><span class="cat-lbl">Film</span></button><button class="cat-btn" onclick="selCat(this)"><span>✈️</span><span class="cat-lbl">Travel</span></button><button class="cat-btn" onclick="selCat(this)"><span>🌿</span><span class="cat-lbl">Outdoors</span></button><button class="cat-btn" onclick="selCat(this)"><span>🎵</span><span class="cat-lbl">Music</span></button><button class="cat-btn" onclick="selCat(this)"><span>🎲</span><span class="cat-lbl">Other</span></button></div></div>
+      <div><label class="form-label">Title</label><input class="finput" type="text" value="Trying the new ramen spot on King St"/></div>
+      <div class="row2"><div><label class="form-label">Date</label><input class="finput" type="text" value="Tomorrow"/></div><div><label class="form-label">Time</label><input class="finput" type="text" value="7:00 PM"/></div></div>
+      <div><label class="form-label">Location</label><input class="finput" type="text" value="King St, Downtown"/></div>
+      <div><label class="form-label">Buddies Needed</label><div class="seg"><button class="seg-btn on" onclick="selSeg(this)">1</button><button class="seg-btn" onclick="selSeg(this)">2</button><button class="seg-btn" onclick="selSeg(this)">3+</button></div></div>
+      <div><label class="form-label">Description <span style="font-weight:400;color:var(--text3)">(Optional)</span></label><textarea class="finput" rows="3" placeholder="Any extra details?"></textarea></div>
+      <div><label class="form-label">Boost</label><div class="boost-card" onclick="openBoost()"><div class="boost-left"><div style="font-size:22px;">⚡</div><div><div class="boost-title">Activity Boost</div><div class="boost-sub">Top of feed for 24 hrs · More matches</div></div></div><div class="boost-price">$1.99</div></div></div>
+    </div></div>
+    <div class="post-footer"><button class="post-btn" onclick="go('match')">Post Activity →</button></div>
+  </div>
+
+  <!-- ═══ MATCH ═══ -->
+  <div class="screen" id="s-match">
+    <div class="match-bg">
+      <div class="confetti-layer" id="confetti"></div>
+      <div class="match-icon">🎉</div>
+      <div class="match-h">You're going!</div>
+      <div class="match-sub">Get ready for a great time.</div>
+      <div class="match-acard"><div style="font-size:26px;">🍜</div><div><div style="font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px;line-height:1.3;">Trying the new ramen spot on King St</div><div style="font-size:12px;color:var(--text2);">🕐 Tomorrow, 7:00 PM</div><div style="font-size:12px;color:var(--text2);">📍 King St, Downtown</div></div></div>
+      <div class="buddy-wrap"><div class="buddy-lbl">Your Buddy</div><div class="buddy-av" style="background:#2d1a0a;color:#ea580c;">S</div><div class="buddy-name">Sarah</div><div class="buddy-score">4.8 ⭐ Buddy Score</div></div>
+      <div class="match-btns"><button class="mbtn-primary" onclick="openChat()">💬 Message</button><button class="mbtn-secondary" onclick="go('wallet')">💳 Split cost</button></div>
+      <div class="safety"><span style="font-size:20px;">🛡️</span><div><div class="safety-t">Safety First</div><div class="safety-s">Your trusted contact has been notified.</div></div></div>
+    </div>
+    <div class="tab-bar">
+      <button class="tab" onclick="go('home')"><span class="tab-icon">🏠</span><span>Home</span></button>
+      <button class="tab" onclick="go('explore')"><span class="tab-icon">🔍</span><span>Explore</span></button>
+      <button class="tab-plus" onclick="go('post')">+</button>
+      <button class="tab" onclick="go('circle')"><span class="tab-icon">⭕</span><span>Circle</span></button>
+      <button class="tab" onclick="go('wallet')"><span class="tab-icon">💳</span><span>Wallet</span><span class="tab-wallet-dot"></span></button>
+      <button class="tab" style="position:relative" onclick="go('coins')"><span class="tab-icon">🪙</span><span>Coins</span><span class="tab-coin-dot"></span></button>
+      <button class="tab" onclick="go('profile')"><span class="tab-icon">👤</span><span>Me</span></button>
+    </div>
+  </div>
+
+  <!-- ═══ MESSAGES ═══ -->
+  <div class="screen" id="s-messages">
+    <div class="msg-nav">
+      <div class="msg-title">Messages</div>
+      <div class="msg-search"><span style="font-size:15px;">🔍</span><input type="text" placeholder="Search conversations..."/></div>
+    </div>
+    <div class="msg-activity-card" onclick="openChat()">
+      <div style="font-size:24px;">🍜</div>
+      <div><div class="mac-info-title">Ramen spot — Tomorrow 7PM</div><div class="mac-info-meta">King St, Downtown · with Sarah</div></div>
+      <div class="mac-badge">Tomorrow</div>
+    </div>
+    <div class="scroll">
+      <div class="conv-list">
+        <div class="conv" onclick="openChat()"><div class="conv-av" style="background:#2d1a0a;color:#ea580c;">S<div class="conv-online"></div></div><div class="conv-body"><div class="conv-row"><span class="conv-name">Sarah</span><span class="conv-time">2m ago</span></div><div class="conv-preview">Sounds perfect! See you there 🍜</div></div><div class="conv-unread">2</div></div>
+        <div class="conv"><div class="conv-av" style="background:#0a1525;color:#3b82f6;">M</div><div class="conv-body"><div class="conv-row"><span class="conv-name">Marcus</span><span class="conv-time">1h ago</span></div><div class="conv-preview">Bring snacks if you want, I have drinks sorted</div></div></div>
+        <div class="conv"><div class="conv-av" style="background:#0a1f0f;color:#22c55e;">P<div class="conv-online"></div></div><div class="conv-body"><div class="conv-row"><span class="conv-name">Priya</span><span class="conv-time">3h ago</span></div><div class="conv-preview">Trail starts at the north car park, I'll send the pin</div></div><div class="conv-unread">1</div></div>
+        <div class="conv"><div class="conv-av" style="background:#1a0f2a;color:#a855f7;">A</div><div class="conv-body"><div class="conv-row"><span class="conv-name">Alex</span><span class="conv-time">Yesterday</span></div><div class="conv-preview">Loved the crossword session, we should do it again</div></div></div>
+      </div>
+    </div>
+    <div class="tab-bar">
+      <button class="tab" onclick="go('home')"><span class="tab-icon">🏠</span><span>Home</span></button>
+      <button class="tab" onclick="go('explore')"><span class="tab-icon">🔍</span><span>Explore</span></button>
+      <button class="tab-plus" onclick="go('post')">+</button>
+      <button class="tab" onclick="go('circle')"><span class="tab-icon">⭕</span><span>Circle</span></button>
+      <button class="tab" onclick="go('wallet')"><span class="tab-icon">💳</span><span>Wallet</span><span class="tab-wallet-dot"></span></button>
+      <button class="tab on" style="position:relative"><span class="tab-icon">💬</span><span>Messages</span></button>
+      <button class="tab" onclick="go('profile')"><span class="tab-icon">👤</span><span>Me</span></button>
+    </div>
+  </div>
+
+  <!-- CHAT OVERLAY -->
+  <div class="chat-screen" id="chat-overlay">
+    <div class="chat-nav"><button class="chat-back" onclick="closeChat()">←</button><div class="chat-av" style="background:#2d1a0a;color:#ea580c;">S</div><div><div class="chat-name">Sarah</div><div class="chat-status">● Online</div></div></div>
+    <div style="padding:10px 16px 0;flex-shrink:0;"><div style="background:rgba(200,241,53,.06);border:1px solid rgba(200,241,53,.15);border-radius:12px;padding:10px 12px;display:flex;gap:10px;align-items:center;"><span style="font-size:18px;">🍜</span><div><div style="font-size:12px;font-weight:600;color:var(--text);">Ramen spot on King St</div><div style="font-size:11px;color:var(--text2);">Tomorrow, 7:00 PM · King St, Downtown</div></div></div></div>
+    <div class="chat-messages" id="chat-messages">
+      <div class="bubble-wrap"><div><div class="bubble theirs">Hey! Super excited for tomorrow 🍜</div><div class="bubble-time">6:42 PM</div></div></div>
+      <div class="bubble-wrap mine"><div><div class="bubble mine">Same! Have you been before?</div><div class="bubble-time">6:44 PM</div></div></div>
+      <div class="bubble-wrap"><div><div class="bubble theirs">No first time! Heard the tonkotsu is insane</div><div class="bubble-time">6:45 PM</div></div></div>
+      <div class="bubble-wrap mine"><div><div class="bubble mine">Should we split the bill through Buddy Wallet?</div><div class="bubble-time">6:47 PM</div></div></div>
+      <div class="bubble-wrap"><div><div class="bubble theirs">Yes! Love that. I'll request my half 😄</div><div class="bubble-time">6:48 PM</div></div></div>
+    </div>
+    <div class="chat-input-bar"><input class="chat-input" type="text" placeholder="Message Sarah..." id="chat-input-field"/><button class="chat-send" onclick="sendMsg()">↑</button></div>
+  </div>
+
+  <!-- ═══ CIRCLE ═══ -->
+  <div class="screen" id="s-circle">
+    <div class="circle-nav"><span class="circle-title">Circle</span><button class="circle-add-btn" onclick="addStory()">+</button></div>
+    <div class="stories-row">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0;"><div class="story-add-ring" onclick="addStory()">+</div><span class="story-name" style="color:var(--accent);font-size:11px;">Add yours</span></div>
+      <div class="story-item" onclick="viewStory('Sarah')"><div class="story-ring"><div class="story-ring-inner">S</div></div><span class="story-name">Sarah</span></div>
+      <div class="story-item" onclick="viewStory('Marcus')"><div class="story-ring"><div class="story-ring-inner">M</div></div><span class="story-name">Marcus</span></div>
+      <div class="story-item" onclick="viewStory('Priya')"><div class="story-ring seen"><div class="story-ring-inner">P</div></div><span class="story-name">Priya</span></div>
+      <div class="story-item" onclick="viewStory('Alex')"><div class="story-ring"><div class="story-ring-inner">A</div></div><span class="story-name">Alex</span></div>
+    </div>
+    <!-- Anonymous post banner -->
+    <div class="anon-banner" onclick="anonPost()">
+      <div class="anon-icon">👤</div>
+      <div><div class="anon-title">Post anonymously</div><div class="anon-sub">Share your story, keep your identity. Earn coins per view.</div></div>
+      <div class="anon-earn">+5 🪙</div>
+    </div>
+    <div class="scroll">
+      <div class="journey-section">
+        <div class="journey-h">Recent Journeys</div>
+        <div class="journey-card">
+          <div class="journey-thumb" style="background:linear-gradient(135deg,#0a1a2a,#1a2a3a);font-size:56px;">🇲🇦</div>
+          <div class="journey-24h">23h left</div>
+          <div class="journey-body">
+            <div class="journey-user"><div class="journey-av" style="background:#2d1a0a;color:#ea580c;">S</div><span class="journey-username">Sarah</span><div class="journey-earn">+12 🪙</div></div>
+            <div class="journey-caption">Marrakech medina at golden hour. It's not even the souks, it's the way the light hits the walls at 5pm. Nothing prepares you for it 🧡</div>
+            <div class="journey-links"><div class="journey-link" onclick="extLink('getyourguide')">🎟️ GetYourGuide tours</div><div class="journey-link" onclick="extLink('pinterest')">📌 Morocco inspo</div></div>
+            <div class="journey-actions"><div class="journey-action">❤️ <span>24</span></div><div class="journey-action">💬 <span>8</span></div><div class="journey-action" onclick="go('post')">➕ <span>Plan a trip</span></div></div>
+          </div>
+        </div>
+        <div class="journey-card">
+          <div class="journey-thumb" style="background:linear-gradient(135deg,#0f1a0a,#1a2a0f);font-size:56px;">🏔️</div>
+          <div class="journey-highlight">✦ Highlight</div>
+          <div class="journey-body">
+            <div class="journey-user"><div class="journey-av" style="background:#0a1525;color:#3b82f6;">M</div><span class="journey-username">Marcus</span><div class="journey-earn">+8 🪙</div></div>
+            <div class="journey-caption">Peak District weekend. It's not even the views, it's the silence when you're up there. First time I switched off in months.</div>
+            <div class="journey-links"><div class="journey-link" onclick="extLink('getyourguide')">🎟️ Hiking tours nearby</div><div class="journey-link" onclick="extLink('pinterest')">📌 UK hiking spots</div></div>
+            <div class="journey-actions"><div class="journey-action">❤️ <span>41</span></div><div class="journey-action">💬 <span>12</span></div><div class="journey-action" onclick="go('post')">➕ <span>Plan a trip</span></div></div>
+          </div>
+        </div>
+        <!-- Anonymous post example -->
+        <div class="journey-card">
+          <div class="journey-thumb" style="background:linear-gradient(135deg,#1a0a1a,#2a1a2a);font-size:56px;">🌃</div>
+          <div class="journey-anon">👤 Anonymous</div>
+          <div class="journey-body">
+            <div class="journey-user"><div class="journey-av" style="background:#1e1e1e;color:#555;">?</div><span class="journey-username" style="color:var(--text2);">Anonymous</span><div class="journey-earn">+5 🪙</div></div>
+            <div class="journey-caption">Moved to a new city 3 months ago. It's not even the loneliness, it's not knowing what to do on a Friday. Buddy changed that. Just needed someone to say yes.</div>
+            <div class="journey-links"><div class="journey-link" onclick="go('post')">➕ Post an activity</div></div>
+            <div class="journey-actions"><div class="journey-action">❤️ <span>89</span></div><div class="journey-action">💬 <span>34</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tab-bar">
+      <button class="tab" onclick="go('home')"><span class="tab-icon">🏠</span><span>Home</span></button>
+      <button class="tab" onclick="go('explore')"><span class="tab-icon">🔍</span><span>Explore</span></button>
+      <button class="tab-plus" onclick="go('post')">+</button>
+      <button class="tab on"><span class="tab-icon">⭕</span><span>Circle</span></button>
+      <button class="tab" onclick="go('wallet')"><span class="tab-icon">💳</span><span>Wallet</span><span class="tab-wallet-dot"></span></button>
+      <button class="tab" style="position:relative" onclick="go('coins')"><span class="tab-icon">🪙</span><span>Coins</span><span class="tab-coin-dot"></span></button>
+      <button class="tab" onclick="go('profile')"><span class="tab-icon">👤</span><span>Me</span></button>
+    </div>
+  </div>
+
+  <!-- ═══ WALLET ═══ -->
+  <div class="screen" id="s-wallet">
+    <div class="status" style="padding:calc(var(--safe-top)+6px) 20px 10px;"><span>9:41</span><span style="font-size:12px;font-weight:600;">▲▲ WiFi 🔋</span></div>
+    <div style="padding:0 20px 14px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;">
+      <span style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--text);">Wallet</span>
+      <button class="nav-icon-btn" style="font-size:14px;color:var(--green);">+ Top Up</button>
+    </div>
+    <div class="scroll">
+      <!-- Balance hero -->
+      <div class="wallet-hero">
+        <div class="wallet-label">Buddy Balance</div>
+        <div class="wallet-balance">£0.00</div>
+        <div class="wallet-sub">Your Buddy Wallet · Coming soon</div>
+        <div class="wallet-actions">
+          <div class="wallet-action" onclick="walletAction('add')"><div class="wallet-action-icon">➕</div><div class="wallet-action-lbl">Add Money</div></div>
+          <div class="wallet-action" onclick="walletAction('send')"><div class="wallet-action-icon">↗️</div><div class="wallet-action-lbl">Send</div></div>
+          <div class="wallet-action" onclick="walletAction('split')"><div class="wallet-action-icon">➗</div><div class="wallet-action-lbl">Split</div></div>
+          <div class="wallet-action" onclick="walletAction('request')"><div class="wallet-action-icon">📩</div><div class="wallet-action-lbl">Request</div></div>
+        </div>
+      </div>
+      <!-- Virtual card -->
+      <div class="vcard" onclick="addToApplePay()">
+        <div class="vcard-top">
+          <div><div class="vcard-logo">buddy</div><div class="vcard-type">VIRTUAL CARD</div></div>
+          <div class="vcard-chip">💳</div>
+        </div>
+        <div class="vcard-number">•••• •••• •••• ••••</div>
+        <div class="vcard-bottom">
+          <div class="vcard-name" id="vcard-name">JORDAN LEE</div>
+          <div class="vcard-add"><div class="vcard-add-icon"></div><div class="vcard-add-text">Add to Apple Pay</div></div>
+        </div>
+      </div>
+      <!-- Split payments -->
+      <div class="wallet-section-h">Active Splits</div>
+      <div class="split-list">
+        <div class="split-card" style="animation-delay:.05s">
+          <div class="split-icon">🍜</div>
+          <div><div class="split-title">Ramen dinner — Tomorrow</div><div class="split-meta">2 people · Sarah + you</div></div>
+          <div class="split-right"><div class="split-amount">£18.50</div><div class="split-status">Your share</div></div>
+        </div>
+        <div class="split-card" style="animation-delay:.1s" onclick="walletAction('car')">
+          <div class="split-icon">🚗</div>
+          <div><div class="split-title">Car share — Leeds weekend</div><div class="split-meta">4 people collecting</div>
+          <div class="split-progress-bar"><div class="split-progress-fill" style="width:65%"></div></div>
+          <div style="font-size:11px;color:var(--text3);margin-top:3px;">£130 of £200 collected</div></div>
+          <div class="split-right"><div class="split-amount">£50</div><div class="split-status">Your share</div></div>
+        </div>
+      </div>
+      <!-- Sponsored moments -->
+      <div class="wallet-section-h">Sponsored Moments</div>
+      <div class="sponsor-list">
+        <div class="sponsor-card" style="animation-delay:.05s" onclick="sponsorTap('wedding')">
+          <div class="sponsor-icon">💍</div>
+          <div><div class="sponsor-title">Wedding on a budget</div><div class="sponsor-sub">Buddy connects you to sponsors. They pay. You celebrate.</div></div>
+          <div class="sponsor-badge">Explore →</div>
+        </div>
+        <div class="sponsor-card" style="animation-delay:.1s" onclick="sponsorTap('birthday')">
+          <div class="sponsor-icon">🎂</div>
+          <div><div class="sponsor-title">Birthday party</div><div class="sponsor-sub">Local venues + brands pay to sponsor your night</div></div>
+          <div class="sponsor-badge">Coming soon</div>
+        </div>
+        <div class="sponsor-card" style="animation-delay:.15s" onclick="sponsorTap('trip')">
+          <div class="sponsor-icon">✈️</div>
+          <div><div class="sponsor-title">Sponsored group trip</div><div class="sponsor-sub">Travel brands sponsor your crew's adventure</div></div>
+          <div class="sponsor-badge">Coming soon</div>
+        </div>
+      </div>
+      <!-- Recent transactions -->
+      <div class="wallet-section-h">Transactions</div>
+      <div class="tx-list">
+        <div class="tx-item" style="animation-delay:.05s"><div class="tx-icon">🎟️</div><div><div class="tx-desc">GetYourGuide affiliate click</div><div class="tx-meta">From Sarah's Marrakech post</div></div><div class="tx-amount credit">+£0.18</div></div>
+        <div class="tx-item" style="animation-delay:.1s"><div class="tx-icon">⚡</div><div><div class="tx-desc">Activity Boost purchased</div><div class="tx-meta">Ramen activity · 24hr boost</div></div><div class="tx-amount debit">-£1.99</div></div>
+        <div class="tx-item" style="animation-delay:.15s"><div class="tx-icon">🪙</div><div><div class="tx-desc">Anonymous post earnings</div><div class="tx-meta">89 likes · 5 coins earned</div></div><div class="tx-amount credit">+5 🪙</div></div>
+      </div>
+    </div>
+    <div class="tab-bar">
+      <button class="tab" onclick="go('home')"><span class="tab-icon">🏠</span><span>Home</span></button>
+      <button class="tab" onclick="go('explore')"><span class="tab-icon">🔍</span><span>Explore</span></button>
+      <button class="tab-plus" onclick="go('post')">+</button>
+      <button class="tab" onclick="go('circle')"><span class="tab-icon">⭕</span><span>Circle</span></button>
+      <button class="tab on"><span class="tab-icon">💳</span><span>Wallet</span><span class="tab-wallet-dot"></span></button>
+      <button class="tab" style="position:relative" onclick="go('coins')"><span class="tab-icon">🪙</span><span>Coins</span><span class="tab-coin-dot"></span></button>
+      <button class="tab" onclick="go('profile')"><span class="tab-icon">👤</span><span>Me</span></button>
+    </div>
+  </div>
+
+  <!-- ═══ COINS ═══ -->
+  <div class="screen" id="s-coins">
+    <div class="coins-nav"><div class="status" style="padding:calc(var(--safe-top)+6px) 0 10px;"><span>9:41</span><span style="font-size:12px;font-weight:600;">▲▲ WiFi 🔋</span></div><div class="coins-title">🪙 Coins</div></div>
+    <div class="scroll">
+      <div class="coins-body">
+        <div class="terminal">
+          <div class="term-bar"><div class="term-dot" style="background:#ff5f56;"></div><div class="term-dot" style="background:#ffbd2e;"></div><div class="term-dot" style="background:#27c93f;"></div><span class="term-title">buddy_tokenomics.sh — ALPHA BUILD</span></div>
+          <div class="term-line">$ initializing $BUDDY token architecture...</div>
+          <div class="term-line"><span class="term-spinner">⟳</span> <span class="warn">deploying reward engine to Solana devnet</span></div>
+          <div class="term-line dim">// gm. ser we are so early it's embarrassing</div>
+          <div class="term-line accent">$ loading airdrop milestone triggers...</div>
+          <div class="term-line">✓ $100K milestone: airdrop #1 LOCKED AND LOADED</div>
+          <div class="term-line">✓ $1M milestone: airdrop #2 READY. wen lambo.</div>
+          <div class="term-line dim">// automated alerts set. zero manual work needed.</div>
+          <div class="term-line warn">⚠ SOL mcap looking tasty rn. timing is ngmi waiting.</div>
+          <div class="term-line dim">// coin → equity bridge = legal. coin → wash = 👀</div>
+          <div class="term-line accent">$ anonymous posting module: earning per view ACTIVE</div>
+          <div class="term-line">$ ETA: wen community is big enough. have fun staying poor.</div>
+          <div class="term-line">_<span class="term-cursor"></span></div>
+        </div>
+        <!-- Airdrop milestones -->
+        <div class="airdrop-section">
+          <div class="airdrop-h">🪂 Airdrop Roadmap</div>
+          <div class="airdrop-sub">Automated. No hype needed. When we hit it, you get it.</div>
+          <div style="margin-bottom:16px;">
+            <div class="milestone-progress-label"><span>Platform revenue</span><span style="color:var(--accent);">$0 / $100K</span></div>
+            <div class="milestone-track"><div class="milestone-fill" style="width:3%"></div></div>
+          </div>
+          <div class="milestone"><div class="milestone-dot next"></div><div class="milestone-info"><div class="milestone-title">Airdrop #1 — $100K Revenue</div><div class="milestone-desc">All active holders share the drop. Automated snapshot.</div></div><div class="milestone-reward">÷ by holders</div></div>
+          <div class="milestone"><div class="milestone-dot future"></div><div class="milestone-info"><div class="milestone-title">Airdrop #2 — $1M Revenue</div><div class="milestone-desc">Bigger drop. Long-term holders get multiplier.</div></div><div class="milestone-reward">2× multiplier</div></div>
+          <div class="milestone"><div class="milestone-dot future"></div><div class="milestone-info"><div class="milestone-title">$BUDDY Solana Launch</div><div class="milestone-desc">Memecoin drops when community is ready. No rush. Right time.</div></div><div class="milestone-reward">To the moon 🚀</div></div>
+          <div class="milestone"><div class="milestone-dot future"></div><div class="milestone-info"><div class="milestone-title">Coins → Equity</div><div class="milestone-desc">Convert your coins to actual company shares. Legally.</div></div><div class="milestone-reward">Own a piece</div></div>
+        </div>
+        <!-- How to earn -->
+        <div style="font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--text);margin-bottom:12px;">How to earn coins</div>
+        <div class="earn-list">
+          <div class="earn-item"><div class="earn-icon">✅</div><div><div class="earn-title">Complete an activity</div><div class="earn-desc">Show up. Leave a review. Done.</div></div><div class="earn-coins">+10 🪙</div></div>
+          <div class="earn-item"><div class="earn-icon">💬</div><div><div class="earn-title">Chat with buddies</div><div class="earn-desc">Every conversation in your niche earns</div></div><div class="earn-coins">+2 🪙</div></div>
+          <div class="earn-item"><div class="earn-icon">👤</div><div><div class="earn-title">Post anonymously</div><div class="earn-desc">Get paid per view on anonymous posts</div></div><div class="earn-coins">+5 🪙</div></div>
+          <div class="earn-item"><div class="earn-icon">🎁</div><div><div class="earn-title">Gift coins to buddies</div><div class="earn-desc">Gifting earns both sender and receiver</div></div><div class="earn-coins">+1 🪙</div></div>
+          <div class="earn-item"><div class="earn-icon">📣</div><div><div class="earn-title">Refer a friend</div><div class="earn-desc">They join, you both earn</div></div><div class="earn-coins">+50 🪙</div></div>
+          <div class="earn-item"><div class="earn-icon">🔑</div><div><div class="earn-title">Early access signup</div><div class="earn-desc">On the waitlist before launch</div></div><div class="earn-coins">+50 🪙</div></div>
+        </div>
+        <div class="coin-hero">
+          <div class="coin-icon">🪙</div>
+          <div class="coin-balance-label">Your Balance</div>
+          <div class="coin-balance">0</div>
+          <div class="coin-value">Target: 1 coin = $100 at scale</div>
+          <div class="coin-locked">🔒 Earning starts at launch</div>
+        </div>
+        <button class="notify-btn" onclick="coinNotify()">🔔 Notify me when coins launch</button>
+        <button style="width:100%;padding:15px;background:rgba(200,241,53,.1);border:1px solid rgba(200,241,53,.3);border-radius:16px;color:var(--accent);font-size:15px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;margin-bottom:100px;" onclick="giftCoins()">🎁 Gift coins to a Buddy</button>
+      </div>
+    </div>
+    <div class="tab-bar">
+      <button class="tab" onclick="go('home')"><span class="tab-icon">🏠</span><span>Home</span></button>
+      <button class="tab" onclick="go('explore')"><span class="tab-icon">🔍</span><span>Explore</span></button>
+      <button class="tab-plus" onclick="go('post')">+</button>
+      <button class="tab" onclick="go('circle')"><span class="tab-icon">⭕</span><span>Circle</span></button>
+      <button class="tab" onclick="go('wallet')"><span class="tab-icon">💳</span><span>Wallet</span><span class="tab-wallet-dot"></span></button>
+      <button class="tab on" style="position:relative"><span class="tab-icon">🪙</span><span>Coins</span><span class="tab-coin-dot"></span></button>
+      <button class="tab" onclick="go('profile')"><span class="tab-icon">👤</span><span>Me</span></button>
+    </div>
+  </div>
+
+  <!-- ═══ PROFILE ═══ -->
+  <div class="screen" id="s-profile">
+    <div class="profile-top"><span class="profile-title">Profile</span><button class="nav-icon-btn" onclick="openUpgrade()">⚙️</button></div>
+    <div class="scroll">
+      <div class="profile-body">
+        <div class="profile-hero">
+          <div class="profile-av" id="p-avatar">J<span class="verified-b">✅</span></div>
+          <div class="p-name" id="p-display-name">Jordan Lee</div>
+          <div class="p-since">Member since Jan 2024</div>
+          <div class="p-score">4.6 ⭐ <span style="font-size:13px;font-weight:400;color:var(--text2);">Buddy Score</span></div>
+        </div>
+        <div class="p-wallet-row" onclick="go('wallet')">
+          <div style="font-size:20px;">💳</div>
+          <div><div class="p-wallet-bal">£0.00</div><div class="p-wallet-label">Buddy Wallet · Virtual card ready</div></div>
+          <button class="topup-btn" onclick="event.stopPropagation();walletAction('add')">+ Top Up</button>
+        </div>
+        <div class="p-coin-row" onclick="go('coins')">
+          <div style="font-size:20px;">🪙</div>
+          <div><div class="p-coin-bal">0 coins</div><div class="p-coin-label">Earning starts at launch</div></div>
+          <button class="gift-btn" onclick="event.stopPropagation();giftCoins()">🎁 Gift</button>
+        </div>
+        <div class="interests"><span class="itag">🍜 Food</span><span class="itag">✈️ Travel</span><span class="itag">🎬 Film</span><span class="itag">🎵 Music</span><span class="itag">🌿 Outdoors</span></div>
+        <div class="stats-row">
+          <div class="stat"><div style="font-size:18px;margin-bottom:4px;">📊</div><div class="stat-num">12</div><div class="stat-lbl">Activities</div></div>
+          <div class="stat"><div style="font-size:18px;margin-bottom:4px;">👥</div><div class="stat-num">8</div><div class="stat-lbl">Buddies</div></div>
+          <div class="stat"><div style="font-size:18px;margin-bottom:4px;">🪙</div><div class="stat-num">0</div><div class="stat-lbl">Coins</div></div>
+        </div>
+        <div class="premium-banner" style="margin:0 0 20px;" onclick="openUpgrade()">
+          <div class="premium-label">✦ Upgrade</div><div class="premium-title">Go Buddy+</div><div class="premium-sub">Unlimited posts · Travel mode · Priority matching</div>
+          <div class="premium-price"><div class="premium-amount">$7.99</div><span class="premium-period">/month</span></div>
+        </div>
+        <div class="section-h">Recent Reviews</div>
+        <div class="rev-card"><div class="rev-top"><div style="display:flex;align-items:center;gap:8px;"><div class="rev-av" style="background:#2d1a0a;color:#ea580c;">S</div><div><div class="rev-name">Sarah</div><div class="rev-act">Ramen night</div></div></div><div class="rev-stars">★★★★★</div></div><div class="rev-text">"Super chill and easy to talk to!"</div><div class="rev-tags"><span class="rtag">Punctual ✓</span><span class="rtag">Great vibe ✓</span></div></div>
+        <div class="rev-card"><div class="rev-top"><div style="display:flex;align-items:center;gap:8px;"><div class="rev-av" style="background:#0a1525;color:#3b82f6;">M</div><div><div class="rev-name">Marcus</div><div class="rev-act">Ghibli marathon</div></div></div><div class="rev-stars">★★★★★</div></div><div class="rev-text">"Brought the best snacks 😄"</div><div class="rev-tags"><span class="rtag">Fun ✓</span><span class="rtag">Thoughtful ✓</span></div></div>
+      </div>
+    </div>
+    <div class="tab-bar">
+      <button class="tab" onclick="go('home')"><span class="tab-icon">🏠</span><span>Home</span></button>
+      <button class="tab" onclick="go('explore')"><span class="tab-icon">🔍</span><span>Explore</span></button>
+      <button class="tab-plus" onclick="go('post')">+</button>
+      <button class="tab" onclick="go('circle')"><span class="tab-icon">⭕</span><span>Circle</span></button>
+      <button class="tab" onclick="go('wallet')"><span class="tab-icon">💳</span><span>Wallet</span><span class="tab-wallet-dot"></span></button>
+      <button class="tab" style="position:relative" onclick="go('coins')"><span class="tab-icon">🪙</span><span>Coins</span><span class="tab-coin-dot"></span></button>
+      <button class="tab on"><span class="tab-icon">👤</span><span>Me</span></button>
+    </div>
+  </div>
+
+  <!-- UPGRADE MODAL -->
+  <div class="modal-bg" id="upgrade-modal" onclick="closeUpgrade(event)">
+    <div class="modal">
+      <div class="modal-handle"></div>
+      <div class="modal-h">Unlock Buddy+</div>
+      <div class="modal-sub">More matches. More experiences. More life.</div>
+      <div class="plan-row">
+        <div class="plan"><div class="plan-name">Monthly</div><div class="plan-price">$7.99</div><div class="plan-period">per month</div><div class="plan-features"><div class="plan-feat">✓ Unlimited posts</div><div class="plan-feat">✓ Advanced filters</div><div class="plan-feat">✓ 1 boost/week</div></div></div>
+        <div class="plan featured"><div class="plan-badge">Best Value</div><div class="plan-name">Yearly</div><div class="plan-price">$4.99</div><div class="plan-period">per month · $59.99/yr</div><div class="plan-features"><div class="plan-feat">✓ Everything in Monthly</div><div class="plan-feat">✓ Travel mode</div><div class="plan-feat">✓ Group activities</div><div class="plan-feat">✓ Profile badge</div></div></div>
+      </div>
+      <button class="modal-cta" onclick="handleUpgrade()">Start Free Trial → 7 days free</button>
+      <button class="modal-dismiss" onclick="closeUpgrade()">Maybe later</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ONBOARDING
+  if (localStorage.getItem('buddy_onboarded')) {
+    document.getElementById('onboarding').style.display = 'none';
+    document.getElementById('s-home').classList.add('active');
+  }
+  function obNext(n) { document.querySelector('.ob-screen:not(.hidden)')?.classList.add('hidden'); document.getElementById('ob-'+n)?.classList.remove('hidden'); }
+  function toggleInt(el) { el.classList.toggle('picked'); }
+  function selCity(el) { document.querySelectorAll('.ob-city').forEach(c=>{c.classList.remove('picked');c.querySelector('.ob-city-check').textContent='';}); el.classList.add('picked'); el.querySelector('.ob-city-check').textContent='✓'; }
+  function finishOnboarding() {
+    const name = document.getElementById('ob-name')?.value?.trim();
+    if (name) {
+      document.getElementById('p-display-name').textContent = name;
+      const av = document.getElementById('p-avatar'); if(av){const b=av.querySelector('.verified-b');av.textContent=name[0].toUpperCase();if(b)av.appendChild(b);}
+      const vc = document.getElementById('vcard-name'); if(vc) vc.textContent = name.toUpperCase();
+    }
+    localStorage.setItem('buddy_onboarded','1');
+    document.getElementById('onboarding').style.display='none';
+    document.getElementById('s-home').classList.add('active'); current='home';
+  }
+  function skipOnboarding() { localStorage.setItem('buddy_onboarded','1'); document.getElementById('onboarding').style.display='none'; document.getElementById('s-home').classList.add('active'); current='home'; }
+
+  // NAVIGATION
+  const screens = { home:'s-home', explore:'s-explore', post:'s-post', match:'s-match', messages:'s-messages', circle:'s-circle', wallet:'s-wallet', coins:'s-coins', profile:'s-profile' };
+  let current = 'home';
+  function go(name) {
+    if (name === current) return;
+    const prev = document.getElementById(screens[current]);
+    const next = document.getElementById(screens[name]);
+    if (!next) return;
+    prev.classList.add('exit');
+    setTimeout(()=>prev.classList.remove('active','exit'), 250);
+    next.classList.add('active');
+    current = name;
+    if (name === 'match') spawnConfetti();
+  }
+
+  // CHAT
+  function openChat() { document.getElementById('chat-overlay').classList.add('open'); setTimeout(()=>{const m=document.getElementById('chat-messages');if(m)m.scrollTop=m.scrollHeight;},100); }
+  function closeChat() { document.getElementById('chat-overlay').classList.remove('open'); }
+  function sendMsg() {
+    const input=document.getElementById('chat-input-field'); const text=input.value.trim(); if(!text)return;
+    const msgs=document.getElementById('chat-messages');
+    const wrap=document.createElement('div');wrap.className='bubble-wrap mine';
+    wrap.innerHTML=`<div><div class="bubble mine">${text}</div><div class="bubble-time">Just now</div></div>`;
+    msgs.appendChild(wrap);msgs.scrollTop=msgs.scrollHeight;input.value='';
+    setTimeout(()=>{const r=document.createElement('div');r.className='bubble-wrap';r.innerHTML=`<div><div class="bubble theirs">😊</div><div class="bubble-time">Just now</div></div>`;msgs.appendChild(r);msgs.scrollTop=msgs.scrollHeight;},1200);
+  }
+  document.getElementById('chat-input-field')?.addEventListener('keydown',e=>{if(e.key==='Enter')sendMsg();});
+
+  // HELPERS
+  function setFilter(btn){document.querySelectorAll('#s-home .filter').forEach(b=>{b.classList.remove('on');b.classList.add('off');});btn.classList.remove('off');btn.classList.add('on');}
+  function selChip(el){document.querySelectorAll('.city-chip').forEach(c=>c.classList.remove('on'));el.classList.add('on');}
+  function selCat(btn){document.querySelectorAll('.cat-btn').forEach(b=>b.classList.remove('on'));btn.classList.add('on');}
+  function selSeg(btn){document.querySelectorAll('.seg-btn').forEach(b=>b.classList.remove('on'));btn.classList.add('on');}
+  function openUpgrade(){document.getElementById('upgrade-modal').classList.add('open');}
+  function closeUpgrade(e){if(!e||e.target===document.getElementById('upgrade-modal'))document.getElementById('upgrade-modal').classList.remove('open');}
+  function handleUpgrade(){closeUpgrade();alert('🚀 Stripe coming next build — this opens Stripe Checkout.');}
+  function openBoost(){alert('⚡ Activity Boost — $1.99\nConnects to Stripe next build.');}
+  function joinWaitlist(){const e=document.getElementById('wl-email').value;if(!e||!e.includes('@')){alert('Enter a valid email');return;}document.querySelector('.wl-row').style.display='none';document.getElementById('wl-success').style.display='block';}
+  function addStory(){alert('📸 Add to your Circle\n\nPhoto/video upload coming in V5.');}
+  function viewStory(n){alert(`👁️ ${n}'s story\n\nFull screen story viewer coming in V5.`);}
+  function extLink(t){if(t==='getyourguide')alert('🎟️ GetYourGuide affiliate link\n\nEvery booking = revenue for Buddy.');else alert('📌 Pinterest inspiration board\n\nDeep link integration coming in V5.');}
+  function coinNotify(){alert('🔔 You\'re on the $BUDDY list.\n\ngm ser. wen launch? wen ready. have fun staying poor in the meantime.');}
+  function giftCoins(){alert('🎁 Gift Coins\n\nChoose a Buddy, send coins.\n\nComing when coins launch — stay tuned.');}
+  function anonPost(){alert('👤 Anonymous Post\n\nShare your story anonymously.\nEarn 5 coins per post when it gets views.\n\nComing in V5.');}
+  function walletAction(t){
+    const msgs={add:'💳 Add money via bank transfer, card, or Apple Pay.\n\nBuddy Wallet connects to Stripe — coming next build.',send:'↗️ Send money to any Buddy in seconds.\n\nComing when Buddy Wallet launches.',split:'➗ Split a bill with your buddies.\n\nType an amount, select who you went with, done.\n\nComing next build.',request:'📩 Request your share from the group.\n\nThey get a notification, tap to pay.\n\nComing next build.',car:'🚗 Group money collection\n\nEveryone pays their share into the Buddy pot.\nBuddy pays the full amount when it\'s collected.\n\nComing with Buddy Wallet launch.'};
+    alert(msgs[t]||'Coming soon.');}
+  function addToApplePay(){alert(' Add to Apple Pay\n\nYour Buddy virtual card will be added to your Apple Wallet.\n\nRequires Buddy Wallet to be funded first.\n\nComing next build.');}
+  function sponsorTap(t){if(t==='wedding')alert('💍 Wedding Sponsorship\n\nBuddy matches your wedding wishlist with local venues, photographers, caterers, and brands who want exposure.\n\nThey sponsor. You celebrate on a budget.\n\nComing in V5.');else alert('Coming soon — this one is going to be big.');}
+
+  function spawnConfetti(){
+    const c=document.getElementById('confetti');if(!c)return;c.innerHTML='';
+    const cols=['#c8f135','#ec4899','#facc15','#22c55e','#f97316','#60a5fa'];
+    for(let i=0;i<30;i++){const d=document.createElement('div');const s=Math.random()*7+4;d.className='cdot';d.style.cssText=`width:${s}px;height:${s}px;background:${cols[Math.floor(Math.random()*cols.length)]};left:${Math.random()*100}%;top:${20+Math.random()*70}%;animation-delay:${Math.random()*2.5}s;animation-duration:${2+Math.random()*2}s;`;c.appendChild(d);}
+  }
+
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+</script>
+</body>
+</html>

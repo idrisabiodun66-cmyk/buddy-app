@@ -974,7 +974,13 @@
 
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+  // ── SUPABASE ──
+  const SUPABASE_URL = 'https://krplswdkqjnymrcgvowa.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_UQNEeojcqswXnOywsJrAuQ_vwxrONd5';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
   // ONBOARDING
   if (localStorage.getItem('buddy_onboarded')) {
     document.getElementById('onboarding').style.display = 'none';
@@ -1043,7 +1049,20 @@
   function openUpgrade() { document.getElementById('upgrade-modal').classList.add('open'); }
   function closeUpgrade(e) { if (!e || e.target === document.getElementById('upgrade-modal')) document.getElementById('upgrade-modal').classList.remove('open'); }
   function handleUpgrade() { closeUpgrade(); alert('🚀 Stripe connecting next build — this opens Stripe Checkout.'); }
-  function joinWaitlist() { const e = document.getElementById('wl-email').value; if (!e || !e.includes('@')) { alert('Enter a valid email'); return; } document.querySelector('.wl-row').style.display = 'none'; document.getElementById('wl-success').style.display = 'block'; }
+  async function joinWaitlist() {
+    const email = document.getElementById('wl-email').value.trim();
+    if (!email || !email.includes('@')) { alert('Enter a valid email'); return; }
+    const btn = document.querySelector('.wl-btn');
+    if (btn) { btn.disabled = true; btn.textContent = '...'; }
+    const { error } = await sb.from('waitlist').insert({ email, source: 'app' });
+    if (error && error.code !== '23505') {
+      alert('Something went wrong. Try again.');
+      if (btn) { btn.disabled = false; btn.textContent = 'Join'; }
+      return;
+    }
+    document.querySelector('.wl-row').style.display = 'none';
+    document.getElementById('wl-success').style.display = 'block';
+  }
   function addStory() { alert('📸 Add to Circle\n\nPhoto/video upload coming in V6.'); }
   function viewStory(n) { alert(`👁️ ${n}'s story\n\nFull screen viewer coming in V6.`); }
   function extLink(t) { if (t === 'gyg') alert('🎟️ GetYourGuide affiliate\n\nEvery booking = Buddy revenue.'); else alert('📌 Pinterest board coming V6.'); }
